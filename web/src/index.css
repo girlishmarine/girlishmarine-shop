@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+:root {
+  --surface-canvas: #f7f6f2;
+  --surface-card: #ffffff;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --border-subtle: #e5e3dc;
+  --accent-brand: #e11d48;
+  --accent-whatsapp: #16a34a;
+}
+
+html {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  scrollbar-gutter: stable;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background-color: var(--surface-canvas);
+}
+
+/* Form controls: prevent iOS zoom and ensure comfortable tap targets */
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  font-size: max(1rem, 1em);
+}
+
+/* Native <dialog> modal best practices: scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-inline-size: min(94dvw, 56rem);
+  max-block-size: 92dvh;
+  overflow: visible;
+}
+
+dialog::backdrop {
+  background-color: rgb(15 23 42 / 0.58);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Defer validation error border until after user interaction */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+/* Accessible visually-hidden utility */
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Tabular prices & stock counts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Multi-line clamp */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+  overflow: clip;
+}
+
+/* Container-aware responsive admin table */
+.admin-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.admin-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+}
+
+.admin-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+@container (width < 680px) {
+  .admin-table-stack,
+  .admin-table-stack thead,
+  .admin-table-stack tbody,
+  .admin-table-stack tr,
+  .admin-table-stack th,
+  .admin-table-stack td {
+    display: block;
+  }
+
+  .admin-table-stack thead {
+    display: none;
+  }
+
+  .admin-table-stack tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #ffffff;
+    padding: 0.75rem;
+  }
+
+  .admin-table-stack td {
+    padding: 0.35rem 0;
+    border: 0 !important;
+  }
+
+  .admin-table-stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #64748b;
+    margin-inline-end: 0.35rem;
+  }
+}

@@ -1,0 +1,16 @@
+# Dependencies & build outputs
+web/node_modules/
+web/dist/
+web/.env
+web/.env.local
+*.tsbuildinfo
+
+# Large local image backup & Shopee raw excels (keep repo lightweight!)
+backup_images/
+*.xlsx
+catalog_export_clean.csv
+supabase/seed_catalog.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
