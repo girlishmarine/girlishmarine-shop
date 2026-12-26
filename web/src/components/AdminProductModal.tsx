@@ -82,6 +82,8 @@ export function AdminProductModal({
           sku: '',
           price_myr: 50,
           price_sg: 16,
+          price_ph: 675,
+          price_th: 410,
           stock: 1,
           weight_kg: 0.05,
           image: '',
@@ -116,6 +118,8 @@ export function AdminProductModal({
         sku: code || '',
         price_myr: prev[0]?.price_myr ?? 50,
         price_sg: prev[0]?.price_sg ?? 16,
+        price_ph: prev[0]?.price_ph ?? 675,
+        price_th: prev[0]?.price_th ?? 410,
         stock: 1,
         weight_kg: 0.05,
         image: '',
@@ -157,21 +161,25 @@ export function AdminProductModal({
         cover_image: coverImage.trim() || allImgs[0] || '',
         images: allImgs,
         variation_label: variationLabel.trim(),
-        variants: variants.map((v) => ({
-          ...v,
-          product_id: pid,
-          name: v.name.trim() || 'Standard',
-          price_myr: Math.max(0, Number(v.price_myr) || 0),
-          price_sg:
-            Number(v.price_sg) > 0
-              ? Number(v.price_sg)
-              : Math.round(((Number(v.price_myr) || 0) / 3.3) * 100) / 100,
-          stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
-          image: v.image.trim() || coverImage.trim(),
-        })),
+        variants: variants.map((v) => {
+          const myr = Math.max(0, Number(v.price_myr) || 0);
+          return {
+            ...v,
+            product_id: pid,
+            name: v.name.trim() || 'Standard',
+            price_myr: myr,
+            price_sg: Number(v.price_sg) > 0 ? Number(v.price_sg) : Math.round((myr / 3.3) * 100) / 100,
+            price_ph: Number(v.price_ph) > 0 ? Number(v.price_ph) : Math.round(myr * 13.5),
+            price_th: Number(v.price_th) > 0 ? Number(v.price_th) : Math.round(myr * 8.2),
+            stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
+            image: v.image.trim() || coverImage.trim(),
+          };
+        }),
         min_price_myr: 0,
         max_price_myr: 0,
         min_price_sg: 0,
+        min_price_ph: 0,
+        min_price_th: 0,
         total_stock: 0,
         sort_order: product?.sort_order ?? -Date.now() % 100000,
         is_active: isActive,

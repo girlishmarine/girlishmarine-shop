@@ -39,15 +39,31 @@ interface DemoUserRecord extends UserProfile {
 }
 
 function recomputeProductSummary(p: Product): Product {
-  const variants = p.variants || [];
-  const prices = variants.map((v) => Number(v.price_myr || 0));
-  const pricesSg = variants.map((v) => Number(v.price_sg || 0));
-  const totalStock = variants.reduce((sum, v) => sum + Math.max(0, Number(v.stock || 0)), 0);
+  const variants = (p.variants || []).map((v) => {
+    const myr = Number(v.price_myr || 0);
+    return {
+      ...v,
+      price_myr: myr,
+      price_sg: Number(v.price_sg || 0) || Math.round((myr / 3.3) * 100) / 100,
+      price_ph: Number(v.price_ph || 0) || Math.round(myr * 13.5),
+      price_th: Number(v.price_th || 0) || Math.round(myr * 8.2),
+      stock: Math.max(0, Number(v.stock || 0)),
+      weight_kg: Number(v.weight_kg || 0.05),
+    };
+  });
+  const prices = variants.map((v) => v.price_myr);
+  const pricesSg = variants.map((v) => v.price_sg);
+  const pricesPh = variants.map((v) => v.price_ph);
+  const pricesTh = variants.map((v) => v.price_th);
+  const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
   return {
     ...p,
+    variants,
     min_price_myr: prices.length ? Math.min(...prices) : 0,
     max_price_myr: prices.length ? Math.max(...prices) : 0,
     min_price_sg: pricesSg.length ? Math.min(...pricesSg) : 0,
+    min_price_ph: pricesPh.length ? Math.min(...pricesPh) : 0,
+    min_price_th: pricesTh.length ? Math.min(...pricesTh) : 0,
     total_stock: totalStock,
   };
 }
@@ -216,10 +232,13 @@ export const dataService = {
       for (const v of variantsRaw) {
         const pid = v.product_id || '';
         const list = byProduct.get(pid) || [];
+        const myr = Number(v.price_myr || 0);
         list.push({
           ...v,
-          price_myr: Number(v.price_myr || 0),
-          price_sg: Number(v.price_sg || 0),
+          price_myr: myr,
+          price_sg: Number(v.price_sg || 0) || Math.round((myr / 3.3) * 100) / 100,
+          price_ph: Number(v.price_ph || 0) || Math.round(myr * 13.5),
+          price_th: Number(v.price_th || 0) || Math.round(myr * 8.2),
           stock: Number(v.stock || 0),
           weight_kg: Number(v.weight_kg || 0.05),
         });
@@ -235,6 +254,8 @@ export const dataService = {
           min_price_myr: 0,
           max_price_myr: 0,
           min_price_sg: 0,
+          min_price_ph: 0,
+          min_price_th: 0,
           total_stock: 0,
         })
       );
@@ -691,11 +712,19 @@ export const dataService = {
     const cleanStock = Math.max(0, Math.floor(stock));
     const cleanPrice = Math.max(0, Math.round(priceMyr * 100) / 100);
     const cleanSg = Math.round((cleanPrice / 3.3) * 100) / 100;
+    const cleanPh = Math.round(cleanPrice * 13.5);
+    const cleanTh = Math.round(cleanPrice * 8.2);
 
     if (this.isLiveMode() && supabase) {
       const { error } = await supabase
         .from('product_variants')
-        .update({ stock: cleanStock, price_myr: cleanPrice, price_sg: cleanSg })
+        .update({
+          stock: cleanStock,
+          price_myr: cleanPrice,
+          price_sg: cleanSg,
+          price_ph: cleanPh,
+          price_th: cleanTh,
+        })
         .eq('id', variantId);
       if (error) throw new Error(error.message);
       return;
@@ -736,17 +765,22 @@ export const dataService = {
       );
       if (pErr) throw new Error(pErr.message);
 
-      const variantRows = clean.variants.map((v) => ({
-        id: v.id,
-        product_id: clean.id,
-        name: v.name || 'Standard',
-        sku: v.sku || '',
-        price_myr: Number(v.price_myr || 0),
-        price_sg: Number(v.price_sg || Math.round((Number(v.price_myr || 0) / 3.3) * 100) / 100),
-        stock: Math.max(0, Math.floor(Number(v.stock || 0))),
-        weight_kg: Number(v.weight_kg || 0.05),
-        image: v.image || clean.cover_image,
-      }));
+      const variantRows = clean.variants.map((v) => {
+        const myr = Number(v.price_myr || 0);
+        return {
+          id: v.id,
+          product_id: clean.id,
+          name: v.name || 'Standard',
+          sku: v.sku || '',
+          price_myr: myr,
+          price_sg: Number(v.price_sg || 0) || Math.round((myr / 3.3) * 100) / 100,
+          price_ph: Number(v.price_ph || 0) || Math.round(myr * 13.5),
+          price_th: Number(v.price_th || 0) || Math.round(myr * 8.2),
+          stock: Math.max(0, Math.floor(Number(v.stock || 0))),
+          weight_kg: Number(v.weight_kg || 0.05),
+          image: v.image || clean.cover_image,
+        };
+      });
 
       const { error: vErr } = await supabase
         .from('product_variants')

@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Check, Eye, Minus, Plus, ShieldAlert, ShoppingCart } from 'lucide-react';
+import { Check, Eye, Minus, Plus, Share2, ShieldAlert, ShoppingCart } from 'lucide-react';
 import { ModalDialog } from './ModalDialog';
-import { applyDiscount, formatMoney, formatPercent } from '../lib/whatsapp';
+import {
+  applyDiscount,
+  buildProductShareUrl,
+  formatMoney,
+  formatPercent,
+  getVariantBasePrice,
+} from '../lib/whatsapp';
 import type { CurrencyMode, Product, ProductVariant } from '../types';
 
 interface ProductDetailModalProps {
@@ -29,6 +35,7 @@ export function ProductDetailModal({
   const [activeImage, setActiveImage] = useState<string>('');
   const [qty, setQty] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (!product) return;
@@ -37,6 +44,7 @@ export function ProductDetailModal({
     setActiveImage(firstInStock?.image || product.cover_image || product.images[0] || '');
     setQty(1);
     setJustAdded(false);
+    setCopiedLink(false);
   }, [product]);
 
   if (!product) {
@@ -63,7 +71,7 @@ export function ProductDetailModal({
   const maxQty = selectedVariant?.stock || 0;
   const hasDiscount = discountPercent > 0;
 
-  const basePrice = currency === 'SGD' ? selectedVariant?.price_sg || 0 : selectedVariant?.price_myr || 0;
+  const basePrice = getVariantBasePrice(selectedVariant, currency);
   const salePrice = applyDiscount(basePrice, discountPercent);
   const saleMyr = applyDiscount(selectedVariant?.price_myr || 0, discountPercent);
 
@@ -78,6 +86,16 @@ export function ProductDetailModal({
     if (!selectedVariant || selectedVariant.stock <= 0) return;
     onAddToCart(product, selectedVariant, qty);
     setJustAdded(true);
+  };
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(buildProductShareUrl(product.id));
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   return (
@@ -159,20 +177,38 @@ export function ProductDetailModal({
         <div className="flex min-w-0 flex-col justify-between gap-4">
           <div className="space-y-4">
             <div>
-              <div className="flex flex-wrap gap-1.5">
-                {product.tags.slice(0, 4).map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
-                  >
-                    {tag}
-                  </span>
-                ))}
-                {product.is_nsfw && (
-                  <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                    18+ NSFW
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {product.tags.slice(0, 4).map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                  {product.is_nsfw && (
+                    <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                      18+ NSFW
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" /> Link Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-3.5 w-3.5" /> Share Link
+                    </>
+                  )}
+                </button>
               </div>
               <h2 className="mt-2 text-lg leading-snug font-bold text-slate-900">
                 {product.name}
@@ -197,9 +233,9 @@ export function ProductDetailModal({
                     Storewide Sale · {formatPercent(discountPercent)}% OFF applied
                   </div>
                 )}
-                {currency === 'SGD' && selectedVariant && (
+                {currency !== 'MYR' && selectedVariant && (
                   <div className="text-xs text-slate-500 tabular-nums">
-                    Billed in MYR: {formatMoney(saleMyr, 'MYR')}
+                    Settlement reference: {formatMoney(saleMyr, 'MYR')} (Intl shipping via WhatsApp)
                   </div>
                 )}
               </div>

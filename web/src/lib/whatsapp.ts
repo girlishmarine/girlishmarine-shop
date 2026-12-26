@@ -1,4 +1,11 @@
-import type { Order, StoreSettings } from '../types';
+import {
+  CURRENCY_META,
+  type CurrencyMode,
+  type Order,
+  type Product,
+  type ProductVariant,
+  type StoreSettings,
+} from '../types';
 import { formatPhoneDisplay } from './phone';
 
 function cleanWaDigits(phone: string): string {
@@ -17,9 +24,26 @@ export function formatPercent(pct: number): string {
   return Number.isInteger(clean) ? String(clean) : clean.toFixed(1).replace(/\.0$/, '');
 }
 
-export function formatMoney(amount: number, currency: 'MYR' | 'SGD' = 'MYR'): string {
-  const prefix = currency === 'SGD' ? 'S$' : 'RM';
-  return `${prefix} ${Number(amount || 0).toFixed(2)}`;
+export function formatMoney(amount: number, currency: CurrencyMode = 'MYR'): string {
+  const meta = CURRENCY_META[currency] || CURRENCY_META.MYR;
+  const val = Number(amount || 0);
+  const formatted = meta.decimals === 0 ? Math.round(val).toLocaleString('en-US') : val.toFixed(2);
+  return `${meta.symbol} ${formatted}`;
+}
+
+export function getVariantBasePrice(variant: ProductVariant | undefined, currency: CurrencyMode): number {
+  if (!variant) return 0;
+  if (currency === 'SGD') return variant.price_sg > 0 ? variant.price_sg : Math.round((variant.price_myr / 3.3) * 100) / 100;
+  if (currency === 'PHP') return variant.price_ph > 0 ? variant.price_ph : Math.round(variant.price_myr * 13.5);
+  if (currency === 'THB') return variant.price_th > 0 ? variant.price_th : Math.round(variant.price_myr * 8.2);
+  return variant.price_myr;
+}
+
+export function getProductMinBasePrice(product: Product, currency: CurrencyMode): number {
+  if (currency === 'SGD') return product.min_price_sg > 0 ? product.min_price_sg : Math.round((product.min_price_myr / 3.3) * 100) / 100;
+  if (currency === 'PHP') return product.min_price_ph > 0 ? product.min_price_ph : Math.round(product.min_price_myr * 13.5);
+  if (currency === 'THB') return product.min_price_th > 0 ? product.min_price_th : Math.round(product.min_price_myr * 8.2);
+  return product.min_price_myr;
 }
 
 export function formatDateTime(iso: string): string {
@@ -38,7 +62,21 @@ export function formatDateTime(iso: string): string {
   }
 }
 
-export function buildCustomerOrderMessage(order: Order, settings: StoreSettings): string {
+export function buildProductShareUrl(productId: string): string {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}#/product/${encodeURIComponent(productId)}`;
+}
+
+export function buildStoreShareUrl(): string {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+export function buildCustomerOrderMessage(
+  order: Order,
+  settings: StoreSettings,
+  currency: CurrencyMode = 'MYR'
+): string {
+  const isIntl = currency !== 'MYR';
   const lines: string[] = [
     `Hi! I just placed a new order at ${settings.store_name} (Stock Reserved):`,
     `━━━━━━━━━━━━━━━━`,
@@ -47,6 +85,10 @@ export function buildCustomerOrderMessage(order: Order, settings: StoreSettings)
     `📱 WhatsApp: ${formatPhoneDisplay(order.customer_phone)}`,
     `📍 Address: ${order.shipping_address}`,
   ];
+
+  if (isIntl) {
+    lines.push(`🌏 Region: ${CURRENCY_META[currency].regionName} (${currency} — International Shipping)`);
+  }
 
   if (order.customer_note) {
     lines.push(`📝 Note: ${order.customer_note}`);
@@ -67,21 +109,36 @@ export function buildCustomerOrderMessage(order: Order, settings: StoreSettings)
   lines.push(`━━━━━━━━━━━━━━━━`);
   lines.push(`Subtotal: RM ${order.subtotal_myr.toFixed(2)}`);
   lines.push(
-    `Est. Shipping: ${order.shipping_fee_myr > 0 ? `RM ${order.shipping_fee_myr.toFixed(2)}` : 'FREE / To confirm'}`
+    `Est. Shipping: ${
+      isIntl
+        ? 'International shipping to be confirmed'
+        : order.shipping_fee_myr > 0
+          ? `RM ${order.shipping_fee_myr.toFixed(2)}`
+          : 'FREE / To confirm'
+    }`
   );
   if (order.discount_myr > 0) {
     lines.push(`Extra Discount: -RM ${order.discount_myr.toFixed(2)}`);
   }
-  lines.push(`💰 Total Payable: RM ${order.total_myr.toFixed(2)}`);
+  lines.push(`💰 Total Payable (MYR): RM ${order.total_myr.toFixed(2)}`);
   lines.push(`⏳ Stock Reserved Until: ${formatDateTime(order.hold_expires_at)}`);
-  lines.push(``, `Please send me the payment details (DuitNow QR / Bank Transfer). Thank you!`);
+  lines.push(
+    ``,
+    isIntl
+      ? `Please confirm international shipping to ${CURRENCY_META[currency].regionName} and payment method (PayNow / Wise / Transfer). Thank you!`
+      : `Please send me the payment details (DuitNow QR / Bank Transfer). Thank you!`
+  );
 
   return lines.join('\n');
 }
 
-export function buildCustomerOrderWhatsAppUrl(order: Order, settings: StoreSettings): string {
+export function buildCustomerOrderWhatsAppUrl(
+  order: Order,
+  settings: StoreSettings,
+  currency: CurrencyMode = 'MYR'
+): string {
   const sellerPhone = cleanWaDigits(settings.whatsapp_number);
-  const text = encodeURIComponent(buildCustomerOrderMessage(order, settings));
+  const text = encodeURIComponent(buildCustomerOrderMessage(order, settings, currency));
   return `https://wa.me/${sellerPhone}?text=${text}`;
 }
 
@@ -124,4 +181,40 @@ export function buildDirectChatUrl(phone: string, prefill = ''): string {
   return prefill
     ? `https://wa.me/${digits}?text=${encodeURIComponent(prefill)}`
     : `https://wa.me/${digits}`;
+}
+
+export function buildDiscordPromoText(settings: StoreSettings, inStockCount: number): string {
+  const url = buildStoreShareUrl();
+  const disc = settings.global_discount_percent || 0;
+  return [
+    `🔥 **${settings.store_name} Official Direct Store is NOW LIVE!** 🔥`,
+    disc > 0
+      ? `🎉 **SPECIAL LAUNCH PROMO: -${formatPercent(disc)}% OFF ALL ITEMS** (Cheaper than Shopee — 0% platform fees passed straight to you!)`
+      : `✨ Direct collector pricing — cheaper than marketplace fees!`,
+    ``,
+    `✅ **${inStockCount}+ Ready-Stock Anime TCG Cards & Sleeves** (including exclusive & 18+ collector sets)`,
+    `🔒 **Instant Stock Lock** — Checkout locks your card immediately so nobody snipes it`,
+    `🌏 **MY / SG / PH / TH Buyers Welcome** — Switch currency anytime at top right`,
+    `💬 **Fast WhatsApp Checkout** — DuitNow QR / Bank Transfer / International Transfer`,
+    ``,
+    `🛒 **Browse & Lock Stock Now:**`,
+    url,
+  ].join('\n');
+}
+
+export function buildWhatsAppBroadcastText(settings: StoreSettings, inStockCount: number): string {
+  const url = buildStoreShareUrl();
+  const disc = settings.global_discount_percent || 0;
+  return [
+    `Hi! Our official direct web store *${settings.store_name}* is now live! 🎉`,
+    disc > 0
+      ? `🔥 *STOREWIDE -${formatPercent(disc)}% OFF* on ALL ${inStockCount}+ ready-stock cards & accessories (no marketplace markup!).`
+      : `✨ Browse all ${inStockCount}+ ready-stock anime cards & accessories directly.`,
+    ``,
+    `✅ Search by card code (e.g. W0415)`,
+    `✅ Checkout locks your stock immediately (${settings.hold_hours}h hold)`,
+    `✅ MY / SG / PH / TH currency switcher + direct WhatsApp payment & fast dispatch`,
+    ``,
+    `👉 Shop here: ${url}`,
+  ].join('\n');
 }

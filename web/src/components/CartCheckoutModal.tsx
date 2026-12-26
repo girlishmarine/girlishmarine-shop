@@ -21,12 +21,20 @@ import {
 } from '../lib/whatsapp';
 import { formatPhoneDisplay } from '../lib/phone';
 import { dataService } from '../lib/dataService';
-import type { CartItem, Order, StoreSettings, UserProfile } from '../types';
+import {
+  CURRENCY_META,
+  type CartItem,
+  type CurrencyMode,
+  type Order,
+  type StoreSettings,
+  type UserProfile,
+} from '../types';
 
 interface CartCheckoutModalProps {
   open: boolean;
   onClose: () => void;
   cart: CartItem[];
+  currency: CurrencyMode;
   user: UserProfile | null;
   settings: StoreSettings;
   onUpdateQty: (variantId: string, nextQty: number) => void;
@@ -40,6 +48,7 @@ export function CartCheckoutModal({
   open,
   onClose,
   cart,
+  currency,
   user,
   settings,
   onUpdateQty,
@@ -116,7 +125,7 @@ export function CartCheckoutModal({
   const handleCopyMessage = async () => {
     if (!createdOrder) return;
     try {
-      await navigator.clipboard.writeText(buildCustomerOrderMessage(createdOrder, settings));
+      await navigator.clipboard.writeText(buildCustomerOrderMessage(createdOrder, settings, currency));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -182,7 +191,7 @@ export function CartCheckoutModal({
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <a
-              href={buildCustomerOrderWhatsAppUrl(createdOrder, settings)}
+              href={buildCustomerOrderWhatsAppUrl(createdOrder, settings, currency)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-700"
@@ -313,11 +322,16 @@ export function CartCheckoutModal({
               </span>
             </div>
             <div className="mt-2.5 flex items-baseline justify-between border-t border-slate-200 pt-2.5">
-              <span className="font-bold text-slate-900">Estimated Total</span>
+              <span className="font-bold text-slate-900">Estimated Total (MYR)</span>
               <span className="text-xl font-extrabold text-rose-600 tabular-nums">
                 {formatMoney(total)}
               </span>
             </div>
+            {currency !== 'MYR' && (
+              <p className="mt-2 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-900">
+                🌏 International buyer ({CURRENCY_META[currency].regionName}): Final overseas shipping &amp; PayNow/Wise details will be confirmed on WhatsApp right after stock lock.
+              </p>
+            )}
           </div>
 
           {!user ? (

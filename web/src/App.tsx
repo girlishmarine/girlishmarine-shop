@@ -17,19 +17,26 @@ import {
 } from 'lucide-react';
 import { DEFAULT_SETTINGS, dataService } from './lib/dataService';
 import { formatPhoneDisplay } from './lib/phone';
-import { applyDiscount, buildDirectChatUrl, formatMoney, formatPercent } from './lib/whatsapp';
+import {
+  applyDiscount,
+  buildDirectChatUrl,
+  formatMoney,
+  formatPercent,
+  getProductMinBasePrice,
+} from './lib/whatsapp';
 import { AuthModal } from './components/AuthModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { CartCheckoutModal } from './components/CartCheckoutModal';
 import { MyOrdersModal } from './components/MyOrdersModal';
 import { AdminPanel } from './components/AdminPanel';
-import type {
-  CartItem,
-  CurrencyMode,
-  Product,
-  ProductVariant,
-  StoreSettings,
-  UserProfile,
+import {
+  CURRENCY_META,
+  type CartItem,
+  type CurrencyMode,
+  type Product,
+  type ProductVariant,
+  type StoreSettings,
+  type UserProfile,
 } from './types';
 
 const CART_LS_KEY = 'tcg_vault_cart_v2';
@@ -78,12 +85,39 @@ export function App() {
   }, [cart]);
 
   useEffect(() => {
-    const onHash = () => {
-      setView(window.location.hash === '#/admin' ? 'admin' : 'store');
+    const syncHash = () => {
+      const h = window.location.hash;
+      if (h === '#/admin') {
+        setView('admin');
+        setSelectedProduct(null);
+      } else {
+        setView('store');
+        const m = h.match(/^#\/product\/(.+)$/);
+        if (m && products.length > 0) {
+          const targetId = decodeURIComponent(m[1]);
+          const found = products.find((p) => p.id === targetId);
+          setSelectedProduct(found || null);
+        } else if (!m) {
+          setSelectedProduct(null);
+        }
+      }
     };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, [products]);
+
+  const openProduct = (product: Product) => {
+    setSelectedProduct(product);
+    window.location.hash = `#/product/${encodeURIComponent(product.id)}`;
+  };
+
+  const closeProduct = () => {
+    setSelectedProduct(null);
+    if (window.location.hash.startsWith('#/product/')) {
+      window.location.hash = '#/';
+    }
+  };
 
   const navigate = (next: 'store' | 'admin') => {
     window.location.hash = next === 'admin' ? '#/admin' : '#/';
@@ -138,6 +172,8 @@ export function App() {
             ...it,
             priceMyr: live.price_myr,
             priceSg: live.price_sg,
+            pricePh: live.price_ph,
+            priceTh: live.price_th,
             maxStock: live.stock,
             qty: Math.min(it.qty, Math.max(1, live.stock)),
           };
@@ -191,6 +227,8 @@ export function App() {
   const displayedProducts = filteredProducts.slice(0, visibleCount);
   const totalCartItems = cart.reduce((s, i) => s + i.qty, 0);
   const discPct = settings.global_discount_percent || 0;
+  const cartSubtotalMyr =
+    Math.round(cart.reduce((s, i) => s + applyDiscount(i.priceMyr, discPct) * i.qty, 0) * 100) / 100;
 
   const handleAddToCart = (product: Product, variant: ProductVariant, qty: number) => {
     if (variant.stock <= 0) return;
@@ -214,6 +252,8 @@ export function App() {
           image: variant.image || product.cover_image,
           priceMyr: variant.price_myr,
           priceSg: variant.price_sg,
+          pricePh: variant.price_ph,
+          priceTh: variant.price_th,
           qty: Math.min(variant.stock, qty),
           maxStock: variant.stock,
         },
@@ -277,14 +317,18 @@ export function App() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setCurrency((c) => (c === 'MYR' ? 'SGD' : 'MYR'))}
-              title="Toggle MYR / SGD display currency"
-              className="hidden min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 sm:inline-flex sm:items-center"
+            <select
+              aria-label="Display currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyMode)}
+              className="min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
-              {currency === 'MYR' ? '🇲🇾 RM' : '🇸🇬 S$'}
-            </button>
+              {(Object.keys(CURRENCY_META) as CurrencyMode[]).map((cur) => (
+                <option key={cur} value={cur}>
+                  {CURRENCY_META[cur].flag} {CURRENCY_META[cur].shortLabel}
+                </option>
+              ))}
+            </select>
 
             {user?.role === 'admin' && (
               <button
@@ -539,7 +583,7 @@ export function App() {
                       product.variants.length === 1 ? product.variants[0] : null;
                     const soldOut = product.total_stock <= 0;
 
-                    const baseMin = currency === 'SGD' ? product.min_price_sg : product.min_price_myr;
+                    const baseMin = getProductMinBasePrice(product, currency);
                     const saleMin = applyDiscount(baseMin, discPct);
                     const hasRange =
                       currency === 'MYR' && product.min_price_myr !== product.max_price_myr;
@@ -551,7 +595,7 @@ export function App() {
                       >
                         <button
                           type="button"
-                          onClick={() => setSelectedProduct(product)}
+                          onClick={() => openProduct(product)}
                           className="relative aspect-square w-full overflow-hidden bg-slate-100 text-left"
                         >
                           {product.cover_image ? (
@@ -620,7 +664,7 @@ export function App() {
                             </div>
                             <button
                               type="button"
-                              onClick={() => setSelectedProduct(product)}
+                              onClick={() => openProduct(product)}
                               className="mt-0.5 line-clamp-2 text-left text-xs leading-snug font-bold text-slate-900 hover:text-rose-600 sm:text-sm"
                             >
                               {product.name}
@@ -665,7 +709,7 @@ export function App() {
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => setSelectedProduct(product)}
+                                onClick={() => openProduct(product)}
                                 className="inline-flex h-9 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800 hover:border-rose-500 hover:text-rose-600"
                               >
                                 Options
@@ -695,14 +739,32 @@ export function App() {
         )}
       </main>
 
-      <footer className="mt-10 border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+      <footer className={`mt-10 border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500 ${totalCartItems > 0 && view === 'store' ? 'pb-24 sm:pb-6' : ''}`}>
         <div className="mx-auto max-w-7xl px-4">
           <p className="font-semibold text-slate-700">{settings.store_name}</p>
           <p className="mt-1">
-            Instant Stock Reservation · WhatsApp Payment Confirmation · Direct Self-Fulfillment Shipping
+            Instant Stock Reservation · WhatsApp Payment Confirmation · MY / SG / PH / TH Shipping
           </p>
         </div>
       </footer>
+
+      {/* Mobile Floating Sticky Checkout Bar */}
+      {view === 'store' && totalCartItems > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md sm:hidden">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="flex min-h-12 w-full items-center justify-between rounded-xl bg-rose-600 px-4 text-sm font-extrabold text-white shadow-sm active:bg-rose-700"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4" />
+              {totalCartItems} {totalCartItems === 1 ? 'item' : 'items'} ·{' '}
+              <span className="tabular-nums">{formatMoney(cartSubtotalMyr, 'MYR')}</span>
+            </span>
+            <span>Checkout &amp; Lock →</span>
+          </button>
+        </div>
+      )}
 
       <AuthModal
         open={authModalOpen}
@@ -716,7 +778,7 @@ export function App() {
         discountPercent={discPct}
         nsfwUnlocked={nsfwUnlocked}
         onUnlockNsfw={() => setNsfwUnlocked(true)}
-        onClose={() => setSelectedProduct(null)}
+        onClose={closeProduct}
         onAddToCart={handleAddToCart}
         onOpenCart={() => setCartOpen(true)}
       />
@@ -725,6 +787,7 @@ export function App() {
         open={cartOpen}
         onClose={() => setCartOpen(false)}
         cart={cart}
+        currency={currency}
         user={user}
         settings={settings}
         onUpdateQty={handleUpdateCartQty}

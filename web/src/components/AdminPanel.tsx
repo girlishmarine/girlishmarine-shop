@@ -3,8 +3,10 @@ import {
   ArrowLeft,
   Check,
   Clock,
+  Copy,
   Download,
   Edit3,
+  Megaphone,
   MessageCircle,
   Package,
   Percent,
@@ -29,8 +31,11 @@ import {
 import {
   applyDiscount,
   buildDirectChatUrl,
+  buildDiscordPromoText,
   buildSellerPaymentRequestUrl,
   buildSellerShippedNotifyUrl,
+  buildStoreShareUrl,
+  buildWhatsAppBroadcastText,
   formatDateTime,
   formatMoney,
   formatPercent,
@@ -364,6 +369,58 @@ export function AdminPanel({
       {/* ==================== TAB 1: ORDERS ==================== */}
       {tab === 'orders' && (
         <section className="mt-5 space-y-4">
+          {/* 1-Click Traffic & Promo Kit for Discord / WhatsApp */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 p-4 shadow-xs">
+            <div className="flex items-start gap-2.5">
+              <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+              <div>
+                <div className="text-sm font-extrabold text-slate-900">
+                  1-Click Promo Kit (Bring Customers Directly to Your 0% Fee Store!)
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Auto-includes your live store link, in-stock count, MY/SG/PH/TH support &amp; active{' '}
+                  {activeDisc > 0 ? `-${formatPercent(activeDisc)}% OFF sale` : 'direct pricing'}.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const inStockCount = products.filter((p) => p.is_active && p.total_stock > 0).length;
+                  await navigator.clipboard.writeText(buildDiscordPromoText(settings, inStockCount));
+                  showToast('Copied Discord announcement! Paste directly into your Discord channel.');
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white hover:bg-indigo-700"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy Discord Post
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const inStockCount = products.filter((p) => p.is_active && p.total_stock > 0).length;
+                  await navigator.clipboard.writeText(
+                    buildWhatsAppBroadcastText(settings, inStockCount)
+                  );
+                  showToast('Copied WhatsApp broadcast! Paste to your WhatsApp Status or customer chats.');
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> Copy WhatsApp Blast
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(buildStoreShareUrl());
+                  showToast('Copied store URL!');
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              >
+                Copy URL
+              </button>
+            </div>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
               <div className="text-xs font-bold text-amber-800">Pending Payment (Locked)</div>

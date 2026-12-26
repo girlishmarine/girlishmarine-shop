@@ -5,6 +5,8 @@ export interface ProductVariant {
   sku: string;
   price_myr: number;
   price_sg: number;
+  price_ph: number;
+  price_th: number;
   stock: number;
   weight_kg: number;
   image: string;
@@ -26,6 +28,8 @@ export interface Product {
   min_price_myr: number;
   max_price_myr: number;
   min_price_sg: number;
+  min_price_ph: number;
+  min_price_th: number;
   total_stock: number;
   sort_order: number;
   is_active: boolean;
@@ -41,6 +45,8 @@ export interface CartItem {
   image: string;
   priceMyr: number;
   priceSg: number;
+  pricePh: number;
+  priceTh: number;
   qty: number;
   maxStock: number;
 }
@@ -114,7 +120,17 @@ export interface StoreSettings {
   sale_banner_text: string;
 }
 
-export type CurrencyMode = 'MYR' | 'SGD';
+export type CurrencyMode = 'MYR' | 'SGD' | 'PHP' | 'THB';
+
+export const CURRENCY_META: Record<
+  CurrencyMode,
+  { flag: string; shortLabel: string; symbol: string; regionName: string; decimals: number }
+> = {
+  MYR: { flag: '🇲🇾', shortLabel: 'MY RM', symbol: 'RM', regionName: 'Malaysia', decimals: 2 },
+  SGD: { flag: '🇸🇬', shortLabel: 'SG S$', symbol: 'S$', regionName: 'Singapore', decimals: 2 },
+  PHP: { flag: '🇵🇭', shortLabel: 'PH ₱', symbol: '₱', regionName: 'Philippines', decimals: 0 },
+  THB: { flag: '🇹🇭', shortLabel: 'TH ฿', symbol: '฿', regionName: 'Thailand', decimals: 0 },
+};
 
 export const ORDER_STATUS_META: Record<
   OrderStatus,

@@ -7,6 +7,7 @@ web/.env.local
 
 # Large local image backup & Shopee raw excels (keep repo lightweight!)
 backup_images/
+backup_images_webp/
 *.xlsx
 catalog_export_clean.csv
 supabase/seed_catalog.json
